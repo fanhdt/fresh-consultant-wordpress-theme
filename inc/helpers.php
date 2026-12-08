@@ -11,8 +11,8 @@ if (!defined('ABSPATH')) {
 const POST_TRAINING         = 'fc_training';
 const POST_REGISTRATION     = 'fc_registration';
 const TAX_TRAINING_CATEGORY = 'fc_training_category';
-const META_TRAINING_PREFIX  = '_fc_training_';   // meta key di database
-const INPUT_TRAINING_PREFIX = 'fc_training_';    // name/id input di admin
+const META_TRAINING_PREFIX  = '_fc_training_';   
+const INPUT_TRAINING_PREFIX = 'fc_training_';   
 
 /**
  * Data kontak perusahaan.

@@ -160,21 +160,30 @@ function get_training_data(?int $post_id = null): array {
     return $data;
 }
 
-function get_training_locations(): array {
+function get_training_locations(string $certification = ''): array {
     global $wpdb;
 
-    return $wpdb->get_col(
-        $wpdb->prepare(
-            "SELECT DISTINCT pm.meta_value
-             FROM {$wpdb->postmeta} pm
-             INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-             WHERE pm.meta_key = %s
-               AND pm.meta_value <> ''
-               AND p.post_type = %s
-               AND p.post_status = 'publish'
-             ORDER BY pm.meta_value ASC",
-            META_TRAINING_PREFIX . 'location',
-            POST_TRAINING
-        )
-    );
+    $sql = "SELECT DISTINCT loc.meta_value
+            FROM {$wpdb->postmeta} loc
+            INNER JOIN {$wpdb->posts} p ON p.ID = loc.post_id
+            WHERE loc.meta_key = %s
+              AND loc.meta_value <> ''
+              AND p.post_type = %s
+              AND p.post_status = 'publish'";
+
+    $params = [META_TRAINING_PREFIX . 'location', POST_TRAINING];
+
+    if ($certification !== '') {
+        $exists = $certification === 'Bersertifikat' ? 'EXISTS' : 'NOT EXISTS';
+        $sql .= " AND {$exists} (
+                    SELECT 1 FROM {$wpdb->postmeta} c
+                    WHERE c.post_id = p.ID AND c.meta_key = %s AND c.meta_value = %s
+                  )";
+        $params[] = META_TRAINING_PREFIX . 'certification';
+        $params[] = 'Bersertifikat';
+    }
+
+    $sql .= ' ORDER BY loc.meta_value ASC';
+
+    return $wpdb->get_col($wpdb->prepare($sql, ...$params));
 }

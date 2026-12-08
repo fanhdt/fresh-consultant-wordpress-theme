@@ -1,8 +1,10 @@
 <?php
 use function FreshConsultant\get_training_data;
 
-$t = get_training_data();
-$placeholder = $t['categories'][0] ?? 'Pelatihan';
+$t           = get_training_data();
+$category    = $t['categories'][0] ?? '';
+$placeholder = $category ?: 'Pelatihan';
+$meta_line   = implode(' | ', array_filter([$category, $t['location']]));
 ?>
 <article class="training-card"
     data-category="<?php echo esc_attr(implode(' ', $t['category_slugs'])); ?>"
@@ -14,30 +16,30 @@ $placeholder = $t['categories'][0] ?? 'Pelatihan';
     <a href="<?php the_permalink(); ?>" class="training-card-image"
        aria-label="<?php echo esc_attr(get_the_title()); ?>">
         <?php if (has_post_thumbnail()) : ?>
-            <?php the_post_thumbnail('large'); ?>
+            <?php the_post_thumbnail('medium'); ?>
         <?php else : ?>
             <span class="training-image-placeholder"><?php echo esc_html($placeholder); ?></span>
         <?php endif; ?>
+
+        <?php if ($t['method']) : ?>
+            <span class="training-badge"><?php echo esc_html($t['method']); ?></span>
+        <?php endif; ?>
     </a>
 
-    <div class="training-card-content">
-        <div class="training-meta">
-            <?php foreach (array_filter([$t['method'], $t['certification']]) as $badge) : ?>
-                <span><?php echo esc_html($badge); ?></span>
-            <?php endforeach; ?>
-        </div>
-
+    <div class="training-card-body">
         <h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3>
-        <p><?php echo esc_html(wp_trim_words(get_the_excerpt(), 18)); ?></p>
 
-        <div class="training-info">
-            <span><?php echo esc_html($t['date_label']); ?></span>
-            <span><?php echo esc_html($t['duration'] ?: 'Durasi menyusul'); ?></span>
-        </div>
+        <?php if ($meta_line) : ?>
+            <p class="training-card-meta"><?php echo esc_html($meta_line); ?></p>
+        <?php endif; ?>
 
-        <div class="training-card-bottom">
-            <strong><?php echo esc_html($t['price_label']); ?></strong>
-            <a href="<?php the_permalink(); ?>">Lihat Detail →</a>
-        </div>
+        <p class="training-card-date">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                <path d="M16 3v4M8 3v4M3 10h18"></path>
+            </svg>
+            <?php echo esc_html($t['date_label']); ?>
+        </p>
     </div>
 </article>

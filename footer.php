@@ -3,28 +3,52 @@ use function FreshConsultant\get_contact;
 
 $c = get_contact();
 
-$social_links = [
-    'linkedin'  => $c['linkedin'] ?? '',
-    'instagram' => $c['instagram'] ?? '',
-    'facebook'  => $c['facebook'] ?? '',
-    'youtube'   => $c['youtube'] ?? '',
-    'tiktok'    => $c['tiktok'] ?? '',
+// Ambil dari Customizer (Tampilan > Sesuaikan > Footer); kalau kosong pakai data lama dari get_contact().
+$mod = static fn(string $key, string $fallback = ''): string => (string) (get_theme_mod($key) ?: $fallback);
+
+// Urutan sosmed: LinkedIn, Instagram, Facebook, YouTube, TikTok
+$social_networks = [
+    'linkedin'  => ['label' => 'LinkedIn',  'icon' => 'logo-linkedin'],
+    'instagram' => ['label' => 'Instagram', 'icon' => 'logo-instagram'],
+    'facebook'  => ['label' => 'Facebook',  'icon' => 'logo-facebook'],
+    'youtube'   => ['label' => 'YouTube',   'icon' => 'logo-youtube'],
+    'tiktok'    => ['label' => 'TikTok',    'icon' => 'logo-tiktok'],
 ];
 
-$social_labels = [
-    'linkedin'  => 'in',
-    'instagram' => '◎',
-    'facebook'  => 'f',
-    'youtube'   => '▶',
-    'tiktok'    => '♪',
-];
+$social_links = [];
+foreach ($social_networks as $key => $network) {
+    $url = $mod("fc_footer_{$key}", $c[$key] ?? '');
+    if ($url) {
+        $social_links[$key] = $network + ['url' => $url];
+    }
+}
 
-$registration_logo = $c['registration_logo'] ?? '';
-
-$certification_logos = array_filter([
-    $c['certification_logo_1'] ?? '',
-    $c['certification_logo_2'] ?? '',
+// "Terdaftar di" — bisa diganti/ditambah logo lain
+$registration_logos = array_filter([
+    $mod('fc_footer_registration_1', $c['registration_logo'] ?? ''),
+    $mod('fc_footer_registration_2'),
 ]);
+
+// "Tersertifikasi" — ISO dll.
+$certification_logos = array_filter([
+    $mod('fc_footer_cert_1', $c['certification_logo_1'] ?? ''),
+    $mod('fc_footer_cert_2', $c['certification_logo_2'] ?? ''),
+]);
+
+// Menu footer = menu utama, tanpa "Pelatihan".
+// Item lain bisa disembunyikan dengan menambah CSS class "footer-hide" di Tampilan > Menu.
+$footer_menu_filter = static function (array $items, $args): array {
+    if (($args->menu_class ?? '') !== 'footer-menu') {
+        return $items;
+    }
+
+    return array_values(array_filter($items, static function ($item): bool {
+        $hidden   = in_array('footer-hide', (array) $item->classes, true);
+        $training = strtolower(trim($item->title)) === 'pelatihan';
+
+        return !$hidden && !$training;
+    }));
+};
 ?>
 
 <footer class="site-footer">
@@ -46,19 +70,24 @@ $certification_logos = array_filter([
 
             <h3 class="footer-company-name"><?php echo esc_html($c['company']); ?></h3>
 
-            <address class="footer-address"><?php echo esc_html($c['address']); ?></address>
-
             <div class="footer-company-divider"></div>
 
-            <!-- REGISTRATION AND CERTIFICATION -->
-            <?php if ($registration_logo || $certification_logos) : ?>
+            <address class="footer-address"><?php echo esc_html($c['address']); ?></address>
+
+            <?php if ($registration_logos || $certification_logos) : ?>
+                <div class="footer-company-divider"></div>
+
                 <div class="footer-credentials">
 
-                    <?php if ($registration_logo) : ?>
+                    <?php if ($registration_logos) : ?>
                         <div class="footer-credential">
                             <span>Terdaftar di</span>
-                            <img src="<?php echo esc_url($registration_logo); ?>"
-                                 alt="Logo registrasi perusahaan" loading="lazy">
+                            <div class="footer-registration-list">
+                                <?php foreach ($registration_logos as $logo) : ?>
+                                    <img src="<?php echo esc_url($logo); ?>"
+                                         alt="Logo registrasi" loading="lazy">
+                                <?php endforeach; ?>
+                            </div>
                         </div>
                     <?php endif; ?>
 
@@ -79,21 +108,28 @@ $certification_logos = array_filter([
 
         </div>
 
-        <!-- FOOTER NAVIGATION -->
+        <!-- FOOTER NAVIGATION (sama dengan menu utama, tanpa Pelatihan) -->
         <div class="footer-navigation">
             <h3>Navigasi</h3>
             <?php
+            add_filter('wp_nav_menu_objects', $footer_menu_filter, 10, 2);
+            add_filter('nav_menu_item_id', '__return_empty_string'); // hindari id ganda dengan header
+
             wp_nav_menu([
-                'theme_location' => 'footer',
+                'theme_location' => 'primary',
                 'container'      => false,
                 'menu_class'     => 'footer-menu',
+                'items_wrap'     => '<ul class="%2$s">%3$s</ul>',
                 'fallback_cb'    => false,
                 'depth'          => 1,
             ]);
+
+            remove_filter('wp_nav_menu_objects', $footer_menu_filter, 10);
+            remove_filter('nav_menu_item_id', '__return_empty_string');
             ?>
         </div>
 
-        <!-- CONTACT INFORMATION -->
+        <!-- CONTACT PERSON -->
         <div class="footer-contact">
 
             <h3>Butuh bantuan?</h3>
@@ -101,9 +137,7 @@ $certification_logos = array_filter([
             <?php if (!empty($c['phone'])) : ?>
                 <div class="footer-contact-item">
                     <span class="footer-contact-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24">
-                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.84.58 2.8.7A2 2 0 0 1 22 16.92z"/>
-                        </svg>
+                        <ion-icon name="call-outline"></ion-icon>
                     </span>
                     <div class="footer-contact-text">
                         <span>Kontak</span>
@@ -117,10 +151,7 @@ $certification_logos = array_filter([
             <?php if (!empty($c['email'])) : ?>
                 <div class="footer-contact-item">
                     <span class="footer-contact-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24">
-                            <rect x="3" y="5" width="18" height="14" rx="2"/>
-                            <path d="m3 7 9 6 9-6"/>
-                        </svg>
+                        <ion-icon name="mail-outline"></ion-icon>
                     </span>
                     <div class="footer-contact-text">
                         <span>Email</span>
@@ -144,18 +175,18 @@ $certification_logos = array_filter([
                 <?php echo esc_html($c['company']); ?>
             </p>
 
-            <div class="footer-socials">
-                <?php foreach ($social_links as $platform => $url) : ?>
-                    <?php if (!empty($url)) : ?>
-                        <a href="<?php echo esc_url($url); ?>"
+            <?php if ($social_links) : ?>
+                <div class="footer-socials">
+                    <?php foreach ($social_links as $network) : ?>
+                        <a href="<?php echo esc_url($network['url']); ?>"
                            target="_blank"
                            rel="noopener noreferrer"
-                           aria-label="<?php echo esc_attr(ucfirst($platform)); ?>">
-                            <?php echo esc_html($social_labels[$platform]); ?>
+                           aria-label="<?php echo esc_attr($network['label']); ?>">
+                            <ion-icon name="<?php echo esc_attr($network['icon']); ?>" aria-hidden="true"></ion-icon>
                         </a>
-                    <?php endif; ?>
-                <?php endforeach; ?>
-            </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
 
         </div>
     </div>

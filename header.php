@@ -31,7 +31,7 @@ use function FreshConsultant\get_page_url;
                 <?php endif; ?>
             </div>
 
-            <nav class="main-navigation"
+                        <nav class="main-navigation" id="site-navigation"
                  aria-label="<?php esc_attr_e('Primary navigation', 'fresh-consultant'); ?>">
                 <?php
                 wp_nav_menu([
@@ -42,6 +42,11 @@ use function FreshConsultant\get_page_url;
                     'depth'          => 2,
                 ]);
                 ?>
+
+                <a href="<?php echo esc_url(get_page_url('kontak')); ?>" class="header-button nav-cta">
+                    <?php esc_html_e('Hubungi Kami', 'fresh-consultant'); ?>
+                </a>
+                          
             </nav>
         </div>
 
@@ -65,6 +70,14 @@ use function FreshConsultant\get_page_url;
             <a href="<?php echo esc_url(get_page_url('kontak')); ?>" class="header-button">
                 <?php esc_html_e('Hubungi Kami', 'fresh-consultant'); ?>
             </a>
+
+            <button type="button" class="menu-toggle"
+        aria-controls="site-navigation" aria-expanded="false"
+        aria-label="<?php esc_attr_e('Menu', 'fresh-consultant'); ?>">
+    <span></span>
+    <span></span>
+    <span></span>
+</button>
 
         </div>
 
