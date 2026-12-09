@@ -92,6 +92,21 @@ function ionicons_as_module(string $tag, string $handle): string {
 add_filter('script_loader_tag', __NAMESPACE__ . '\ionicons_as_module', 10, 2);
 
 /**
+ * Menu "Beranda" selalu mengarah ke alamat utama situs (mis. http://wordpress.test/),
+ * apa pun URL yang tersimpan di Tampilan > Menu.
+ */
+function menu_home_link(array $items): array {
+    foreach ($items as $item) {
+        if (strtolower(trim($item->title)) === 'beranda') {
+            $item->url = home_url('/');
+        }
+    }
+
+    return $items;
+}
+add_filter('wp_nav_menu_objects', __NAMESPACE__ . '\menu_home_link');
+
+/**
  * Pengaturan hero halaman depan
  */
 function customize_hero(\WP_Customize_Manager $wp_customize): void {
@@ -168,3 +183,134 @@ function customize_footer(\WP_Customize_Manager $wp_customize): void {
     }
 }
 add_action('customize_register', __NAMESPACE__ . '\customize_footer');
+
+/**
+ * Gambar panel kiri halaman pendaftaran (Tampilan > Sesuaikan > Halaman Pendaftaran)
+ */
+function customize_registration(\WP_Customize_Manager $wp_customize): void {
+    $wp_customize->add_section('fc_registration', [
+        'title' => __('Halaman Pendaftaran', 'fresh-consultant'),
+    ]);
+
+    $wp_customize->add_setting('fc_registration_image', ['sanitize_callback' => 'esc_url_raw']);
+    $wp_customize->add_control(new \WP_Customize_Image_Control($wp_customize, 'fc_registration_image', [
+        'label'       => __('Gambar panel kiri', 'fresh-consultant'),
+        'description' => __('Disarankan PNG tanpa latar (foto orang setengah badan), tinggi lebih besar dari lebar.', 'fresh-consultant'),
+        'section'     => 'fc_registration',
+    ]));
+}
+add_action('customize_register', __NAMESPACE__ . '\customize_registration');
+
+/**
+ * Informasi kontak di Tampilan > Sesuaikan > Informasi Kontak
+ */
+function customize_contact(\WP_Customize_Manager $wp_customize): void {
+    $defaults = get_contact_defaults();
+
+    $wp_customize->add_section('fc_contact', [
+        'title'       => __('Informasi Kontak', 'fresh-consultant'),
+        'description' => __('Tampil di footer. Kosongkan kolom untuk menyembunyikannya.', 'fresh-consultant'),
+    ]);
+
+    $fields = [
+        'company' => ['Nama perusahaan', 'text',     'sanitize_text_field'],
+        'address' => ['Alamat',          'textarea', 'sanitize_textarea_field'],
+        'phone'   => ['Nomor telepon',   'text',     'sanitize_text_field'],
+        'email'   => ['Email',           'email',    'sanitize_email'],
+    ];
+
+    foreach ($fields as $key => [$label, $type, $sanitize]) {
+        $wp_customize->add_setting("fc_contact_{$key}", [
+            'default'           => $defaults[$key] ?? '',
+            'sanitize_callback' => $sanitize,
+        ]);
+        $wp_customize->add_control("fc_contact_{$key}", [
+            'label'   => $label,
+            'type'    => $type,
+            'section' => 'fc_contact',
+        ]);
+    }
+}
+add_action('customize_register', __NAMESPACE__ . '\customize_contact');
+
+/**
+ * Pengaturan header, teks footer, dan alamat (slug) halaman pelatihan
+ */
+function customize_site_options(\WP_Customize_Manager $wp_customize): void {
+    $defaults = get_setting_defaults();
+
+    // Header
+    $wp_customize->add_section('fc_header', ['title' => __('Header', 'fresh-consultant')]);
+
+    $wp_customize->add_setting('fc_header_button_text', [
+        'default'           => $defaults['header_button_text'],
+        'sanitize_callback' => 'sanitize_text_field',
+    ]);
+    $wp_customize->add_control('fc_header_button_text', [
+        'label'       => __('Teks tombol', 'fresh-consultant'),
+        'description' => __('Kosongkan untuk menyembunyikan tombol.', 'fresh-consultant'),
+        'type'        => 'text',
+        'section'     => 'fc_header',
+    ]);
+
+    $wp_customize->add_setting('fc_header_button_url', [
+        'default'           => '',
+        'sanitize_callback' => 'esc_url_raw',
+    ]);
+    $wp_customize->add_control('fc_header_button_url', [
+        'label'       => __('Tautan tombol', 'fresh-consultant'),
+        'description' => __('Kosongkan untuk memakai halaman dengan alamat "kontak".', 'fresh-consultant'),
+        'type'        => 'url',
+        'section'     => 'fc_header',
+        'input_attrs' => ['placeholder' => 'https://'],
+    ]);
+
+    // Teks footer (ditambahkan ke section Footer)
+    $footer_texts = [
+        'footer_nav_title'        => ['Judul kolom navigasi',   ''],
+        'footer_contact_title'    => ['Judul kolom kontak',     ''],
+        'footer_registered_label' => ['Label logo "Terdaftar di"', ''],
+        'footer_certified_label'  => ['Label logo "Tersertifikasi"', ''],
+        'footer_hidden_menu'      => [
+            'Menu yang disembunyikan di footer',
+            __('Tulis judul menu, pisahkan dengan koma. Kosongkan jika semua menu ingin tampil.', 'fresh-consultant'),
+        ],
+    ];
+
+    foreach ($footer_texts as $key => [$label, $description]) {
+        $wp_customize->add_setting("fc_{$key}", [
+            'default'           => $defaults[$key],
+            'sanitize_callback' => 'sanitize_text_field',
+        ]);
+        $wp_customize->add_control("fc_{$key}", [
+            'label'       => $label,
+            'description' => $description,
+            'type'        => 'text',
+            'section'     => 'fc_footer',
+        ]);
+    }
+
+    // Alamat halaman pelatihan
+    $wp_customize->add_section('fc_urls', [
+        'title'       => __('Alamat Halaman Pelatihan', 'fresh-consultant'),
+        'description' => __('Huruf kecil dan tanda hubung saja. Setelah diubah, tautan lama tidak berlaku lagi. Pastikan tidak sama dengan alamat halaman lain.', 'fresh-consultant'),
+    ]);
+
+    $urls = [
+        'training_slug' => 'Awalan alamat pelatihan (mis. pelatihan, kursus, program)',
+        'category_slug' => 'Awalan alamat kategori (mis. kategori-pelatihan)',
+    ];
+
+    foreach ($urls as $key => $label) {
+        $wp_customize->add_setting("fc_{$key}", [
+            'default'           => $defaults[$key],
+            'sanitize_callback' => 'sanitize_title',
+        ]);
+        $wp_customize->add_control("fc_{$key}", [
+            'label'   => $label,
+            'type'    => 'text',
+            'section' => 'fc_urls',
+        ]);
+    }
+}
+add_action('customize_register', __NAMESPACE__ . '\customize_site_options');

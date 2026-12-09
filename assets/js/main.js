@@ -293,34 +293,102 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* =========================================
        DETAIL PELATIHAN
+       Menu tab menempel di bawah navbar, aktif mengikuti scroll.
     ========================================= */
-    const detailTabs = document.querySelectorAll(".detail-tab");
+    const detailNav = document.querySelector("[data-detail-nav]");
 
-    detailTabs.forEach((tab) => {
-        tab.addEventListener("click", () => {
-            const target = tab.dataset.tab;
+    if (detailNav) {
+        const siteHeader = document.querySelector(".site-header");
+        const navList = detailNav.querySelector(".detail-nav-list");
+        const navLinks = Array.from(detailNav.querySelectorAll("a[href^='#']"));
+        const sections = navLinks.map((link) => document.getElementById(link.getAttribute("href").slice(1)));
+        const root = document.documentElement;
+        let activeIndex = -1;
+        let lockUntil = 0;
+        let ticking = false;
 
-            detailTabs.forEach((item) => {
-                item.classList.remove("active");
-                item.setAttribute("aria-selected", "false");
+        const adminBarHeight = () => {
+            const bar = document.getElementById("wpadminbar");
+            return bar && getComputedStyle(bar).position === "fixed" ? bar.offsetHeight : 0;
+        };
+
+        // Navbar terlihat: tab menempel di bawahnya. Navbar bersembunyi: tab naik ke atas layar.
+        const stickyTop = () => {
+            const bar = adminBarHeight();
+            if (!siteHeader || siteHeader.classList.contains("is-hidden")) return bar;
+            return Math.max(siteHeader.getBoundingClientRect().bottom, bar);
+        };
+
+        const setActive = (index) => {
+            if (index === activeIndex) return;
+            activeIndex = index;
+
+            navLinks.forEach((link, i) => {
+                link.classList.toggle("is-active", i === index);
+                if (i === index) {
+                    link.setAttribute("aria-current", "true");
+                } else {
+                    link.removeAttribute("aria-current");
+                }
             });
 
-            document.querySelectorAll(".detail-tab-content").forEach((content) => {
-                content.hidden = true;
-                content.classList.remove("active");
-            });
-
-            tab.classList.add("active");
-            tab.setAttribute("aria-selected", "true");
-
-            const targetContent = document.getElementById(`tab-${target}`);
-
-            if (targetContent) {
-                targetContent.hidden = false;
-                targetContent.classList.add("active");
+            // Di layar sempit, geser menu agar tab aktif tetap terlihat
+            const link = navLinks[index];
+            if (link && navList.scrollWidth > navList.clientWidth) {
+                navList.scrollTo({
+                    left: link.offsetLeft - (navList.clientWidth - link.offsetWidth) / 2,
+                    behavior: "smooth",
+                });
             }
+        };
+
+        const update = () => {
+            root.style.setProperty("--detail-top", `${stickyTop()}px`);
+            root.style.setProperty("--detail-nav-h", `${detailNav.offsetHeight}px`);
+
+            if (Date.now() < lockUntil) return;
+
+            const line = detailNav.getBoundingClientRect().bottom + 24;
+            let current = 0;
+
+            sections.forEach((section, i) => {
+                if (section && section.getBoundingClientRect().top <= line) current = i;
+            });
+
+            setActive(current);
+        };
+
+        const onScroll = () => {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(() => {
+                ticking = false;
+                update();
+            });
+        };
+
+        navLinks.forEach((link, i) => {
+            link.addEventListener("click", (event) => {
+                const section = sections[i];
+                if (!section) return;
+
+                event.preventDefault();
+
+                const y = section.getBoundingClientRect().top + window.scrollY;
+                // Scroll ke atas memunculkan navbar lagi, jadi tingginya ikut dihitung
+                const headerSpace = y < window.scrollY && siteHeader ? siteHeader.offsetHeight : 0;
+                const offset = adminBarHeight() + headerSpace + detailNav.offsetHeight + 16;
+
+                lockUntil = Date.now() + 900;
+                setActive(i);
+                window.scrollTo({ top: y - offset, behavior: "smooth" });
+            });
         });
-    });
+
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("resize", update);
+        update();
+    }
 
 
     /* =========================================
@@ -330,7 +398,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (registrationForm) {
         const steps = registrationForm.querySelectorAll(".registration-step");
-        const progressSteps = document.querySelectorAll(".progress-step");
+        const progressBars = document.querySelectorAll("[data-progress]");
+        const stepCount = document.querySelector("[data-step-count]");
+        const stepName = document.querySelector("[data-step-name]");
 
         const backButton = document.getElementById("registration-back");
         const nextButton = document.getElementById("registration-next");
@@ -352,6 +422,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 "review-email": getField("email").value,
                 "review-phone": getField("phone").value,
                 "review-position": getField("position").value,
+                "review-message": getField("message").value,
             };
 
             Object.entries(reviewFields).forEach(([id, value]) => {
@@ -383,11 +454,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 panel.classList.toggle("active", isActive);
             });
 
-            progressSteps.forEach((item) => {
-                const number = Number(item.dataset.progress);
-                item.classList.toggle("active", number === step);
-                item.classList.toggle("completed", number < step);
+            progressBars.forEach((bar) => {
+                bar.classList.toggle("is-active", Number(bar.dataset.progress) <= step);
             });
+
+            if (stepCount) stepCount.textContent = `Langkah ${step} dari ${steps.length}`;
+
+            const activePanel = registrationForm.querySelector(`[data-step="${step}"]`);
+            if (stepName && activePanel) stepName.textContent = activePanel.dataset.stepName || "";
 
             backButton.hidden = step === 1;
             nextButton.hidden = step === 3;
@@ -433,10 +507,52 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
 
-            submitButton.disabled = true;
-            submitButton.textContent = "Mengirim...";
+            // Ditunda agar form terkirim dulu; tombol yang di-disable sebelum kirim bisa membuang datanya
+            setTimeout(() => {
+                submitButton.disabled = true;
+                submitButton.textContent = "Mengirim...";
+            }, 0);
         });
 
         showStep(1);
+    }
+
+    /* =========================================
+       MUNCUL SAAT SCROLL
+       Halus & sekali saja. Hanya elemen yang masih di bawah layar saat halaman
+       dibuka yang dianimasikan, jadi bagian atas halaman tidak berkedip.
+    ========================================= */
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!reduceMotion && "IntersectionObserver" in window) {
+        const targets = document.querySelectorAll(
+            ".training-heading, .training-card, .detail-block, .related-training h2"
+        );
+
+        const observer = new IntersectionObserver((entries) => {
+            let order = 0;
+
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+
+                const el = entry.target;
+                // Kartu yang muncul bersamaan masuk berurutan (maksimal 3 langkah)
+                el.style.animationDelay = `${Math.min(order++, 3) * 70}ms`;
+                el.classList.remove("will-reveal");
+                el.classList.add("is-revealed");
+                observer.unobserve(el);
+            });
+        }, { threshold: 0.1, rootMargin: "0px 0px -6% 0px" });
+
+        targets.forEach((el) => {
+            // Sudah terlihat saat dibuka (atau sedang disembunyikan filter): biarkan apa adanya
+            if (el.getBoundingClientRect().top < window.innerHeight * 0.9) return;
+
+            // Bagian detail hanya memudar (tanpa bergeser) agar posisi tab tetap akurat
+            if (el.classList.contains("detail-block")) el.dataset.reveal = "fade";
+
+            el.classList.add("will-reveal");
+            observer.observe(el);
+        });
     }
 });

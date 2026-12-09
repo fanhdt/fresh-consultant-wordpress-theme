@@ -1,5 +1,7 @@
 <?php
-use function FreshConsultant\get_page_url;
+use function FreshConsultant\get_header_button;
+
+$header_button = get_header_button();
 ?><!DOCTYPE html>
 <html <?php language_attributes(); ?>>
 <head>
@@ -43,9 +45,11 @@ use function FreshConsultant\get_page_url;
                 ]);
                 ?>
 
-                <a href="<?php echo esc_url(get_page_url('kontak')); ?>" class="header-button nav-cta">
-                    <?php esc_html_e('Hubungi Kami', 'fresh-consultant'); ?>
+                <?php if ($header_button['text'] !== '') : ?>
+                <a href="<?php echo esc_url($header_button['url']); ?>" class="header-button nav-cta">
+                    <?php echo esc_html($header_button['text']); ?>
                 </a>
+                <?php endif; ?>
                           
             </nav>
         </div>
@@ -67,9 +71,11 @@ use function FreshConsultant\get_page_url;
                 </div>
             </details>
 
-            <a href="<?php echo esc_url(get_page_url('kontak')); ?>" class="header-button">
-                <?php esc_html_e('Hubungi Kami', 'fresh-consultant'); ?>
-            </a>
+            <?php if ($header_button['text'] !== '') : ?>
+                <a href="<?php echo esc_url($header_button['url']); ?>" class="header-button">
+                    <?php echo esc_html($header_button['text']); ?>
+                </a>
+                <?php endif; ?>
 
             <button type="button" class="menu-toggle"
         aria-controls="site-navigation" aria-expanded="false"

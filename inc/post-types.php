@@ -21,7 +21,7 @@ function register_training_post_type(): void {
         ],
         'public'       => true,
         'has_archive'  => true,
-        'rewrite'      => ['slug' => 'pelatihan', 'with_front' => false],
+        'rewrite'      => ['slug' => get_training_slug(), 'with_front' => false],
         'menu_icon'    => 'dashicons-welcome-learn-more',
         'supports'     => ['title', 'editor', 'thumbnail', 'excerpt'],
         'show_in_rest' => true,
@@ -41,7 +41,7 @@ function register_training_taxonomy(): void {
         'public'            => true,
         'show_admin_column' => true,
         'show_in_rest'      => true,
-        'rewrite'           => ['slug' => 'kategori-pelatihan'],
+        'rewrite'           => ['slug' => get_training_category_slug()],
     ]);
 }
 add_action('init', __NAMESPACE__ . '\register_training_taxonomy');
@@ -74,3 +74,21 @@ add_action('after_switch_theme', function () {
     register_registration_post_type();
     flush_rewrite_rules();
 });
+
+/**
+ * Alamat (slug) bisa diubah di Customizer. Aturan URL disegarkan otomatis
+ * sekali setiap kali slug berubah, jadi tidak perlu menyimpan ulang Permalink.
+ */
+function maybe_flush_rewrite_rules(): void {
+    if (is_customize_preview()) {
+        return;
+    }
+
+    $hash = md5(get_training_slug() . '|' . get_training_category_slug());
+
+    if (get_option('fresh_consultant_rewrite_hash') !== $hash) {
+        flush_rewrite_rules(false);
+        update_option('fresh_consultant_rewrite_hash', $hash);
+    }
+}
+add_action('init', __NAMESPACE__ . '\maybe_flush_rewrite_rules', 99);

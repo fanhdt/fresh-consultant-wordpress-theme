@@ -24,57 +24,64 @@ $registration_success = isset($_GET['registered']);
 get_header();
 
 $registration_fields = get_registration_fields();
+$panel_image         = get_theme_mod('fc_registration_image');
+
+$registration_steps = [
+    1 => ['title' => 'Informasi Pelatihan',    'name' => 'Kebutuhan Pelatihan'],
+    2 => ['title' => 'Data Penanggung Jawab',  'name' => 'Data Penanggung Jawab'],
+    3 => ['title' => 'Konfirmasi Data',        'name' => 'Konfirmasi'],
+];
 ?>
 
-<main id="main-content">
+<main id="main-content" class="registration-page">
+    <div class="container">
 
-    <section class="registration-hero">
-        <div class="container">
-            <span class="section-eyebrow">FRESH CONSULTANT</span>
-            <h1>Formulir Pendaftaran Pelatihan</h1>
-            <p>Lengkapi informasi berikut untuk mendaftarkan peserta.</p>
-        </div>
-    </section>
+        <div class="registration-card">
 
-    <section class="registration-section">
-        <div class="container">
-
-            <?php if ($registration_success) : ?>
-
-                <div class="registration-success">
-                    <div class="success-icon">✓</div>
-                    <h2>Pendaftaran Berhasil!</h2>
-                    <p>
-                        Terima kasih. Data pendaftaran Anda telah berhasil
-                        disimpan. Tim kami akan menghubungi Anda.
-                    </p>
-                    <a href="<?php echo esc_url(home_url('/')); ?>" class="registration-button">
-                        Kembali ke Beranda
-                    </a>
+            <!-- KIRI: gambar + judul -->
+            <aside class="registration-panel">
+                <div class="registration-panel-text">
+                    <h1>Pendaftaran Pelatihan</h1>
+                    <p>Lengkapi data secara bertahap</p>
                 </div>
 
-            <?php else : ?>
+                <?php if ($panel_image) : ?>
+                    <img class="registration-panel-image"
+                         src="<?php echo esc_url($panel_image); ?>" alt="">
+                <?php endif; ?>
+            </aside>
 
-                <div class="registration-wrapper">
+            <!-- KANAN: form bertahap -->
+            <div class="registration-content">
+
+                <?php if ($registration_success) : ?>
+
+                    <div class="registration-success">
+                        <div class="success-icon">✓</div>
+                        <h2>Pendaftaran Berhasil!</h2>
+                        <p>
+                            Terima kasih. Data pendaftaran Anda telah berhasil
+                            disimpan. Tim kami akan menghubungi Anda.
+                        </p>
+                        <a href="<?php echo esc_url(home_url('/')); ?>" class="registration-button">
+                            Kembali ke Beranda
+                        </a>
+                    </div>
+
+                <?php else : ?>
+
+                    <h2 class="registration-title">Daftarkan kebutuhan pelatihan Anda</h2>
 
                     <div class="registration-progress">
-                        <div class="progress-step active" data-progress="1">
-                            <span>1</span>
-                            <small>Informasi</small>
+                        <div class="registration-bars" aria-hidden="true">
+                            <?php foreach ($registration_steps as $n => $step) : ?>
+                                <span class="registration-bar<?php echo $n === 1 ? ' is-active' : ''; ?>"
+                                      data-progress="<?php echo (int) $n; ?>"></span>
+                            <?php endforeach; ?>
                         </div>
-
-                        <div class="progress-line"></div>
-
-                        <div class="progress-step" data-progress="2">
-                            <span>2</span>
-                            <small>Data Peserta</small>
-                        </div>
-
-                        <div class="progress-line"></div>
-
-                        <div class="progress-step" data-progress="3">
-                            <span>3</span>
-                            <small>Konfirmasi</small>
+                        <div class="registration-progress-meta" aria-live="polite">
+                            <span data-step-count>Langkah 1 dari 3</span>
+                            <span data-step-name><?php echo esc_html($registration_steps[1]['name']); ?></span>
                         </div>
                     </div>
 
@@ -94,27 +101,39 @@ $registration_fields = get_registration_fields();
                             'registration_nonce'
                         ); ?>
 
-                        <!-- Step 1 & 2 -->
-                        <?php foreach ([1 => 'Informasi Pendaftaran', 2 => 'Data Penanggung Jawab'] as $n => $title) : ?>
+                        <!-- Penanda pengiriman (tidak bergantung pada tombol, yang bisa di-disable JS) -->
+                        <input type="hidden" name="fresh_consultant_registration_submit" value="1">
+
+                        <!-- Langkah 1 & 2 -->
+                        <?php foreach ([1, 2] as $n) : ?>
                             <div class="registration-step<?php echo $n === 1 ? ' active' : ''; ?>"
                                  data-step="<?php echo (int) $n; ?>"
+                                 data-step-name="<?php echo esc_attr($registration_steps[$n]['name']); ?>"
                                  <?php echo $n > 1 ? 'hidden' : ''; ?>>
-                                <h2><?php echo esc_html($title); ?></h2>
-                                <?php foreach ($registration_fields as $key => $field) {
-                                    if ($field['step'] === $n) {
-                                        render_registration_field($key, $field);
-                                    }
-                                } ?>
+                                <h3 class="registration-step-title">
+                                    <?php echo esc_html($registration_steps[$n]['title']); ?>
+                                </h3>
+
+                                <div class="registration-fields">
+                                    <?php foreach ($registration_fields as $key => $field) {
+                                        if ($field['step'] === $n) {
+                                            render_registration_field($key, $field);
+                                        }
+                                    } ?>
+                                </div>
                             </div>
                         <?php endforeach; ?>
 
-                        <!-- Step 3 -->
-                        <div class="registration-step" data-step="3" hidden>
-                            <h2>Konfirmasi Data</h2>
+                        <!-- Langkah 3 -->
+                        <div class="registration-step" data-step="3"
+                             data-step-name="<?php echo esc_attr($registration_steps[3]['name']); ?>" hidden>
+                            <h3 class="registration-step-title">
+                                <?php echo esc_html($registration_steps[3]['title']); ?>
+                            </h3>
 
                             <div class="registration-review">
                                 <?php foreach ($registration_fields as $field) : ?>
-                                    <div>
+                                    <div<?php echo !empty($field['full']) ? ' class="is-full"' : ''; ?>>
                                         <span><?php echo esc_html($field['label']); ?></span>
                                         <strong id="review-<?php echo esc_attr($field['review']); ?>">-</strong>
                                     </div>
@@ -129,12 +148,14 @@ $registration_fields = get_registration_fields();
 
                             <button type="button" id="registration-next" class="registration-next">
                                 Selanjutnya
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 6 6 6-6 6"></path>
+                                </svg>
                             </button>
 
                             <button
                                 type="submit"
-                                name="fresh_consultant_registration_submit"
-                                value="1"
                                 id="registration-submit"
                                 class="registration-next"
                                 hidden
@@ -144,13 +165,13 @@ $registration_fields = get_registration_fields();
                         </div>
 
                     </form>
-                </div>
 
-            <?php endif; ?>
+                <?php endif; ?>
 
+            </div>
         </div>
-    </section>
 
+    </div>
 </main>
 
 <?php get_footer(); ?>

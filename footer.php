@@ -1,5 +1,6 @@
 <?php
 use function FreshConsultant\get_contact;
+use function FreshConsultant\get_setting;
 
 $c = get_contact();
 
@@ -35,18 +36,23 @@ $certification_logos = array_filter([
     $mod('fc_footer_cert_2', $c['certification_logo_2'] ?? ''),
 ]);
 
-// Menu footer = menu utama, tanpa "Pelatihan".
-// Item lain bisa disembunyikan dengan menambah CSS class "footer-hide" di Tampilan > Menu.
-$footer_menu_filter = static function (array $items, $args): array {
+// Menu footer = menu utama. Judul menu yang disembunyikan diatur di Tampilan > Sesuaikan > Footer
+// (pisahkan dengan koma). Item lain juga bisa disembunyikan dengan CSS class "footer-hide" di Tampilan > Menu.
+$hidden_titles = array_filter(array_map(
+    static fn(string $title): string => strtolower(trim($title)),
+    explode(',', get_setting('footer_hidden_menu'))
+));
+
+$footer_menu_filter = static function (array $items, $args) use ($hidden_titles): array {
     if (($args->menu_class ?? '') !== 'footer-menu') {
         return $items;
     }
 
-    return array_values(array_filter($items, static function ($item): bool {
-        $hidden   = in_array('footer-hide', (array) $item->classes, true);
-        $training = strtolower(trim($item->title)) === 'pelatihan';
+    return array_values(array_filter($items, static function ($item) use ($hidden_titles): bool {
+        $hidden = in_array('footer-hide', (array) $item->classes, true)
+            || in_array(strtolower(trim($item->title)), $hidden_titles, true);
 
-        return !$hidden && !$training;
+        return !$hidden;
     }));
 };
 ?>
@@ -72,7 +78,9 @@ $footer_menu_filter = static function (array $items, $args): array {
 
             <div class="footer-company-divider"></div>
 
-            <address class="footer-address"><?php echo esc_html($c['address']); ?></address>
+            <?php if (!empty($c['address'])) : ?>
+                <address class="footer-address"><?php echo nl2br(esc_html($c['address'])); ?></address>
+            <?php endif; ?>
 
             <?php if ($registration_logos || $certification_logos) : ?>
                 <div class="footer-company-divider"></div>
@@ -81,7 +89,7 @@ $footer_menu_filter = static function (array $items, $args): array {
 
                     <?php if ($registration_logos) : ?>
                         <div class="footer-credential">
-                            <span>Terdaftar di</span>
+                            <span><?php echo esc_html(get_setting('footer_registered_label')); ?></span>
                             <div class="footer-registration-list">
                                 <?php foreach ($registration_logos as $logo) : ?>
                                     <img src="<?php echo esc_url($logo); ?>"
@@ -93,7 +101,7 @@ $footer_menu_filter = static function (array $items, $args): array {
 
                     <?php if ($certification_logos) : ?>
                         <div class="footer-credential">
-                            <span>Tersertifikasi</span>
+                            <span><?php echo esc_html(get_setting('footer_certified_label')); ?></span>
                             <div class="footer-certification-list">
                                 <?php foreach ($certification_logos as $logo) : ?>
                                     <img src="<?php echo esc_url($logo); ?>"
@@ -110,7 +118,7 @@ $footer_menu_filter = static function (array $items, $args): array {
 
         <!-- FOOTER NAVIGATION (sama dengan menu utama, tanpa Pelatihan) -->
         <div class="footer-navigation">
-            <h3>Navigasi</h3>
+            <h3><?php echo esc_html(get_setting('footer_nav_title')); ?></h3>
             <?php
             add_filter('wp_nav_menu_objects', $footer_menu_filter, 10, 2);
             add_filter('nav_menu_item_id', '__return_empty_string'); // hindari id ganda dengan header
@@ -132,7 +140,7 @@ $footer_menu_filter = static function (array $items, $args): array {
         <!-- CONTACT PERSON -->
         <div class="footer-contact">
 
-            <h3>Butuh bantuan?</h3>
+            <h3><?php echo esc_html(get_setting('footer_contact_title')); ?></h3>
 
             <?php if (!empty($c['phone'])) : ?>
                 <div class="footer-contact-item">
@@ -141,7 +149,7 @@ $footer_menu_filter = static function (array $items, $args): array {
                     </span>
                     <div class="footer-contact-text">
                         <span>Kontak</span>
-                        <a href="tel:<?php echo esc_attr(preg_replace('/\D/', '', $c['phone'])); ?>">
+                        <a href="tel:<?php echo esc_attr(preg_replace('/[^\d+]/', '', $c['phone'])); ?>">
                             <?php echo esc_html($c['phone']); ?>
                         </a>
                     </div>
